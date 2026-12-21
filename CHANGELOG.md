@@ -5,6 +5,23 @@ All notable changes to `sunaba-cli`. The format follows
 follow [Semantic Versioning](https://semver.org/). Before 0.3.0 the
 project was installed from `main` and never tagged.
 
+## [Unreleased]
+
+### Added
+
+- **`--stack cloudflare`**: Cloudflare's CLI `cf` (npm package `cf`).
+  - The bootstrap runs `npm install -g cf@latest`. `cf` needs Node.js
+    22.19.0 or later; base installs the latest Node 22.
+  - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are passed in
+    from the host.
+  - `~/.config/cloudflare`, where `cf` keeps its profiles and OAuth
+    credentials, is the `cloudflare-config` volume. A
+    `cf auth login --no-browser` sign-in survives rebuilds. The
+    container has no OS keyring, so `cf` stores them in a plaintext
+    file in that volume.
+  - With `--no-devcontainer`, sunaba checks for the `cloudflare`
+    command, because `cf` is also the Cloud Foundry CLI.
+
 ## [0.3.0] — 2026-09-24
 
 The first tagged release. It fixes a security bug in `--stack secrets`

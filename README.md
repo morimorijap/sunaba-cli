@@ -94,7 +94,7 @@ filtered `dependabot.yml` (no `devcontainers` / `docker` ecosystems), and
 After creation, `sunaba` checks your `PATH` and warns about any required
 host commands that are missing — agent CLIs (`claude`, `codex`, `agy`),
 the MCP runtime (`npx`, `uvx`), and stack-specific tools (e.g. `uv`, `aws`,
-`gcloud`, `az`, `neonctl`, `vercel`). Install whatever is reported missing.
+`gcloud`, `az`, `cloudflare`, `neonctl`, `vercel`). Install whatever is reported missing.
 
 ## Commands
 
@@ -118,6 +118,7 @@ the MCP runtime (`npx`, `uvx`), and stack-specific tools (e.g. `uv`, `aws`,
 | `aws` | `aws-cli` (devcontainer feature) + AWS env vars |
 | `azure` | `az` CLI + Azure env vars |
 | `gcp` | `gcloud` CLI + GCP env vars |
+| `cloudflare` | Cloudflare CLI `cf` (npm package `cf`, also installed as `cloudflare`) + `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`. `~/.config/cloudflare` is a volume, so a `cf auth login --no-browser` sign-in survives rebuilds. `cf` keeps its own login; Wrangler's is not reused |
 | `neon` | `neonctl` (Neon Postgres CLI) + PostgreSQL server (`postgresql` apt package, includes `psql`) + `NEON_API_KEY` |
 | `agents` | Injects `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` from host |
 | `docker` | `docker-outside-of-docker` (access host Docker daemon) |

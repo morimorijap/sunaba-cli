@@ -92,7 +92,7 @@ sunaba new local --stack python --no-devcontainer
 
 作成後、`sunaba` は `PATH` を確認し、不足しているコマンド (エージェント CLI
 `claude` / `codex` / `agy`、MCP ランタイム `npx` / `uvx`、stack 依存ツール
-`uv` / `aws` / `gcloud` / `az` / `neonctl` / `vercel` 等) を警告として
+`uv` / `aws` / `gcloud` / `az` / `cloudflare` / `neonctl` / `vercel` 等) を警告として
 表示します。表示されたものをホスト側で手動インストールしてください。
 
 ### セキュリティゲート付きで作る
@@ -130,6 +130,7 @@ scripts/protect-branch.sh --dry-run && scripts/protect-branch.sh
 | `aws` | `aws-cli` (devcontainer feature) + AWS 認証環境変数 |
 | `azure` | `az` CLI + Azure 認証環境変数 |
 | `gcp` | `gcloud` CLI + GCP 認証環境変数 |
+| `cloudflare` | Cloudflare CLI `cf` (npm パッケージ `cf`、`cloudflare` コマンドも入る) + `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`。`~/.config/cloudflare` を volume にするので、`cf auth login --no-browser` のログインは rebuild 後も残る。`cf` は Wrangler のログインを流用しない |
 | `neon` | `neonctl` (Neon Postgres CLI) + PostgreSQL サーバー本体 (`postgresql` apt パッケージ、`psql` 含む) + `NEON_API_KEY` |
 | `agents` | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` をホストから注入 |
 | `docker` | `docker-outside-of-docker` (ホストの Docker daemon にアクセス) |
