@@ -160,6 +160,8 @@ def _default_gitignore() -> str:
         "!.env.*.example\n"
         ".envrc\n"
         ".dev.vars\n"
+        ".dev.vars.*\n"
+        "!.dev.vars.example\n"
         "\n"
         "# Cloud and local credentials\n"
         ".aws/\n"
@@ -186,6 +188,7 @@ def _default_gitignore() -> str:
         "\n"
         "# Build / cache\n"
         ".venv/\n"
+        ".wrangler/\n"
         "node_modules/\n"
         "__pycache__/\n"
         "*.pyc\n"
@@ -602,6 +605,9 @@ _STACK_HOST_REQUIREMENTS: dict[str, tuple[str, str]] = {
     "python": ("uv", "Python package manager (--stack python)"),
     "aws": ("aws", "AWS CLI (--stack aws)"),
     "azure": ("az", "Azure CLI (--stack azure)"),
+    # `cf` also names the Cloud Foundry CLI, so check the `cloudflare` alias
+    # that the npm package `cf` installs alongside it.
+    "cloudflare": ("cloudflare", "Cloudflare CLI: npm install -g cf (--stack cloudflare)"),
     "gcp": ("gcloud", "Google Cloud CLI (--stack gcp)"),
     "neon": ("neonctl", "Neon Postgres CLI (--stack neon)"),
     "nextjs": ("vercel", "Vercel CLI (--stack nextjs)"),

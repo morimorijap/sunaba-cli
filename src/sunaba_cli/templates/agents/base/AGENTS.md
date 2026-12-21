@@ -39,7 +39,8 @@ Treat this as a default — follow the stack's idiomatic layout when one already
   JSON, or cloud credential files into source-controlled paths.
 - Production, preview, and CI secrets must come from the platform's
   secret store: Vercel Environment Variables, Google Secret Manager,
-  AWS Secrets Manager, Azure Key Vault. See `docs/secrets/` (when
+  AWS Secrets Manager, Azure Key Vault, Cloudflare Workers secrets /
+  Secrets Store. See `docs/secrets/` (when
   `--stack secrets` is selected) for per-cloud guidance.
 - Runtime env vars inside this container are readable by every local
   process and agent. Cloud secret managers and `.gitignore` do not

@@ -101,6 +101,22 @@ def test_compose_nextjs_persists_vercel_config_volume():
     ), mounts
 
 
+def test_compose_cloudflare_persists_cf_config_and_passes_token():
+    """cf stores profiles and OAuth credentials under ~/.config/cloudflare
+    (XDG config dir on Linux) and does not reuse a Wrangler login, so that
+    directory must survive a rebuild. Token auth comes from the host.
+    """
+    config = compose(["cloudflare"])
+    mounts = config.get("mounts", [])
+    assert any(
+        "source=cloudflare-config" in m and "/home/vscode/.config/cloudflare" in m
+        for m in mounts
+    ), mounts
+    env = config.get("remoteEnv", {})
+    assert env["CLOUDFLARE_API_TOKEN"] == "${localEnv:CLOUDFLARE_API_TOKEN}"
+    assert env["CLOUDFLARE_ACCOUNT_ID"] == "${localEnv:CLOUDFLARE_ACCOUNT_ID}"
+
+
 def test_base_bootstrap_defines_helper_and_pre_creates_parent_dirs():
     """The chown helper must be defined before any stack snippet calls it,
     and parent dirs (.local/.config/.local/share) must be pre-created so a
@@ -147,6 +163,24 @@ def test_nextjs_bootstrap_calls_helper_for_vercel_dir():
     files = _build_config_files("p", ["nextjs"])
     bootstrap = files[".devcontainer/bootstrap.sh"]
     assert 'sunaba_fix_config_dir "$HOME/.local/share/com.vercel.cli"' in bootstrap
+
+
+def test_cloudflare_bootstrap_installs_cf_and_fixes_config_dir():
+    files = _build_config_files("p", ["cloudflare"])
+    bootstrap = files[".devcontainer/bootstrap.sh"]
+    assert 'sunaba_fix_config_dir "$HOME/.config/cloudflare"' in bootstrap
+    # Guard on `cloudflare`, not `cf`: `cf` is also the Cloud Foundry CLI.
+    assert "command -v cloudflare" in bootstrap
+    assert "npm install -g cf@latest" in bootstrap
+    # The volume parent (~/.config) is pre-created by base before the stack runs.
+    assert bootstrap.index('"$HOME/.config"') < bootstrap.index("# --- cloudflare (cf) ---")
+
+
+def test_missing_host_commands_checks_cloudflare_alias_for_cf():
+    missing = _missing_host_commands(["cloudflare"], which=lambda cmd: None)
+    cmds = [c for c, _ in missing]
+    assert "cloudflare" in cmds
+    assert "cf" not in cmds
 
 
 def test_helper_defined_before_stack_snippets():

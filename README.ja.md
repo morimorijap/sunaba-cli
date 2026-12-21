@@ -92,7 +92,7 @@ sunaba new local --stack python --no-devcontainer
 
 作成後、`sunaba` は `PATH` を確認し、不足しているコマンド (エージェント CLI
 `claude` / `codex` / `agy`、MCP ランタイム `npx` / `uvx`、stack 依存ツール
-`uv` / `aws` / `gcloud` / `az` / `neonctl` / `vercel` 等) を警告として
+`uv` / `aws` / `gcloud` / `az` / `cloudflare` / `neonctl` / `vercel` 等) を警告として
 表示します。表示されたものをホスト側で手動インストールしてください。
 
 ### セキュリティゲート付きで作る
@@ -107,6 +107,25 @@ scripts/protect-branch.sh --dry-run && scripts/protect-branch.sh
 依存関係の警告を整理し終えたら、`gh variable set SUNABA_TRIVY_BLOCKING --body true`
 で Trivy もブロックに切り替えます。詳しくは生成される `docs/security/README.md` を
 参照してください。
+
+### Cloudflare (`cf`) を使う
+
+```bash
+sunaba new edge --stack cloudflare --stack agents --stack secrets
+```
+
+コンテナ内で一度だけ `cf` にログインします:
+
+```bash
+cf auth login --no-browser   # URL とコードが表示されるので、ホストのブラウザで承認
+cf auth list                 # "Rebuild Container" 後もプロファイルが残る
+```
+
+ログインの代わりに、コンテナを開く前にホストで `CLOUDFLARE_API_TOKEN` と
+`CLOUDFLARE_ACCOUNT_ID` を export しておく方法もあります。権限を絞った API
+トークンを使い、Global API Key は使わないでください。Worker のシークレットの置き場所と、
+`.dev.vars*` をコミットしてはいけない理由は、`--stack secrets` で生成される
+`docs/secrets/cloudflare.md` にまとめています。
 
 ## コマンド一覧
 
@@ -130,12 +149,13 @@ scripts/protect-branch.sh --dry-run && scripts/protect-branch.sh
 | `aws` | `aws-cli` (devcontainer feature) + AWS 認証環境変数 |
 | `azure` | `az` CLI + Azure 認証環境変数 |
 | `gcp` | `gcloud` CLI + GCP 認証環境変数 |
+| `cloudflare` | Cloudflare CLI `cf` (npm パッケージ `cf`、`cloudflare` コマンドも入る) + `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`。`~/.config/cloudflare` を volume にするので、`cf auth login --no-browser` のログインは rebuild 後も残る。`cf` は Wrangler のログインを流用しない |
 | `neon` | `neonctl` (Neon Postgres CLI) + PostgreSQL サーバー本体 (`postgresql` apt パッケージ、`psql` 含む) + `NEON_API_KEY` |
 | `agents` | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` をホストから注入 |
 | `docker` | `docker-outside-of-docker` (ホストの Docker daemon にアクセス) |
 | `playwright` | Chromium + Linux 依存ライブラリ (Playwright / Chrome DevTools MCP の E2E 用) |
 | `harness` | Claude Code 向け harness テンプレート: `.claude/settings.json` (permissions + Stop hook)、silent-on-success な `verify.sh`、オンデマンド skill、planner / reviewer / verifier 役割定義、60行以内の ratchet `AGENTS.md`、`claudedocs/` トレースディレクトリ。**セッション境界での agent 挙動が変わるため opt-in。** |
-| `secrets` | Secret 漏洩防止スキャフォールド: `gitleaks` をリリースのコミット SHA で固定した `.pre-commit-config.yaml`、gitleaks のデフォルトルールを継承する `.gitleaks.toml`、CI scan workflow (action は SHA 固定、gitleaks は SHA-256 検証、全履歴スキャン)、`docs/secrets/` 配下のクラウド別ドキュメント (Vercel · Firebase · AWS · GCP · Azure Foundry → APIM → Gemini → Cosmos)。**コミット時挙動が変わる(検知時は `git commit` がブロック)ため opt-in。** |
+| `secrets` | Secret 漏洩防止スキャフォールド: `gitleaks` をリリースのコミット SHA で固定した `.pre-commit-config.yaml`、gitleaks のデフォルトルールを継承する `.gitleaks.toml`、CI scan workflow (action は SHA 固定、gitleaks は SHA-256 検証、全履歴スキャン)、`docs/secrets/` 配下のクラウド別ドキュメント (Vercel · Firebase · AWS · GCP · Cloudflare · Azure Foundry → APIM → Gemini → Cosmos)。**コミット時挙動が変わる(検知時は `git commit` がブロック)ため opt-in。** |
 | `rules` | パススコープ付きルールを複数ターゲットに展開。`templates/rules/` のキャノニカル source 1 ファイルから `.cursor/rules/<name>.mdc`(Cursor の `globs:` / `alwaysApply:`)、`.claude/rules/<name>.md`(Claude の `paths:`)、`docs/agents/rules/<name>.md`(Codex / Gemini フォールバック)を生成。低リスクなコンテキスト改善で、ランタイム挙動は変わりません。 |
 | `autopilot` | Claude Code / Codex CLI 向けの opt-in な自走環境: budget cap (`SUNABA_AUTOPILOT_MAX_ITERS` / `_MINUTES` / `_CHANGED_FILES`)付き構造化 Stop hook 再起動、`.githooks/pre-push` によるブランチ保護、operational な planner / reviewer / verifier 役割定義(Claude `.claude/agents/*.md` + Codex `.codex/agents/*.toml`)、subagent dispatch protocol ドキュメント、`claudedocs/{plans,checkpoints}/`。**agent ランタイム挙動が変わる**(verifier 失敗時 Stop hook が再起動)。推奨呼び出し: `--stack harness --stack rules --stack autopilot` の順(autopilot の operational 役割定義が harness の seed を上書きするため)。Antigravity CLI(`agy`)の対応状況と注意点は `docs/agents/antigravity-autopilot.md` で扱う。 |
 | `multi-agent` | 並列エージェント協調オーケストレーション: `.agents/multi-agent/tasks.yaml` で `schema.json` 検証された共有タスクリスト、`owns:` ベースの hybrid 衝突回避(重複 → orchestrator が直列化)、デフォルト cohort cap 4(`SUNABA_MULTI_AGENT_MAX`)、`docs/multi-agent/sharding.md` の sharding フローチャート、`flock` 保護ヘルパースクリプト(`scripts/agent-task.py` の `claim` / `start` / `complete` / `fail` / `block` / `check-owns` / `overlap` サブコマンド)、scoped subagent プロンプトテンプレート。テンプレートのみ — 協調は **cooperative, not enforced**(ヘルパーが正しい操作を最も簡単にする;defense-in-depth は per-shard `git worktree` + autopilot のブランチ保護 + reviewer subagent)。`--stack autopilot` との併用推奨。 |

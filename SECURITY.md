@@ -90,7 +90,8 @@ layer has clear limits:
 - Per-cloud guidance in [`docs/secrets/`](docs/secrets/) (when
   `--stack secrets` is selected) describes where each platform
   expects secrets to live (Vercel env vars, Google Secret
-  Manager, AWS Secrets Manager, Azure Key Vault).
+  Manager, AWS Secrets Manager, Azure Key Vault, Cloudflare Workers
+  secrets / Secrets Store).
 
 **Limit that no template can fix:** once an API key is in
 `os.environ` inside the container, an agent process can read it,
