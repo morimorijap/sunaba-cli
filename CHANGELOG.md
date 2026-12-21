@@ -21,6 +21,28 @@ project was installed from `main` and never tagged.
     file in that volume.
   - With `--no-devcontainer`, sunaba checks for the `cloudflare`
     command, because `cf` is also the Cloud Foundry CLI.
+- **`docs/secrets/cloudflare.md`** (`--stack secrets`): where secrets
+  live (Workers secrets, Secrets Store, never `vars`), local
+  `.dev.vars` / `.env`, signing `cf` in, scoped API tokens instead of
+  the Global API Key, and leak detection.
+- **gitleaks rule for Cloudflare's 2026 token formats**: the generated
+  `.gitleaks.toml` adds `cloudflare-scannable-token`, which matches
+  `cfk_` / `cfut_` / `cfat_` / `cfoat_` tokens.
+  - gitleaks' default `cloudflare-*` rules only match the older formats,
+    and only next to the word "cloudflare". With gitleaks 8.30.1, a new
+    token in a JSON value, on a line of its own, or as a command argument
+    in YAML went undetected.
+  - Existing projects get the rule from `sunaba rebuild`, which rewrites
+    `.gitleaks.toml`. Review the diff with `--dry-run` first.
+
+### Changed
+
+- **`.gitignore` baseline** adds `.dev.vars.*` (with
+  `!.dev.vars.example`) and `.wrangler/`. Wrangler loads per-environment
+  `.dev.vars.<env>` files, which the old `.dev.vars` line missed.
+  Existing projects pick this up with `sunaba sync-gitignore`.
+- **Secret-store lists** in the generated `AGENTS.md` and `SECURITY.md`
+  now name Cloudflare Workers secrets / Secrets Store.
 
 ## [0.3.0] — 2026-09-24
 

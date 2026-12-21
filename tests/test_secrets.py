@@ -43,6 +43,11 @@ def test_default_gitignore_covers_secret_file_family():
         ".aws/",
         ".azure/",
         ".gcloud/",
+        # Wrangler / cf local secrets, per-environment variants, local state
+        ".dev.vars",
+        ".dev.vars.*",
+        "!.dev.vars.example",
+        ".wrangler/",
     ]
     for pattern in expected:
         assert pattern in text, f"missing {pattern!r} from baseline gitignore"
@@ -59,6 +64,7 @@ def test_secrets_stack_emits_expected_paths():
         "docs/secrets/firebase.md",
         "docs/secrets/aws.md",
         "docs/secrets/gcp.md",
+        "docs/secrets/cloudflare.md",
         "docs/secrets/azure-foundry-apim-gemini-cosmos.md",
         "docs/secrets/THIRD_PARTY_NOTICES.md",
     }
@@ -211,6 +217,12 @@ _needs_gitleaks = pytest.mark.skipif(
 _FAKE_AWS_KEY_ID = "AKIA" + "QYLPMN5HHHFPZAM2"
 
 
+# Cloudflare's scannable format: prefix + 40 characters + checksum.
+_FAKE_CF_BODY = "Qm7RkT2xVb9LpWc4Nz8HsJd3Fg6Ya1Ue5Ko0Ir7Tq" + "9c2e4f1a"
+_FAKE_CF_ACCOUNT_TOKEN = "cfat_" + _FAKE_CF_BODY
+_FAKE_CF_USER_TOKEN = "cfut_" + _FAKE_CF_BODY
+
+
 _ENV_EXAMPLE_PLACEHOLDERS = """\
 # Copy to .env and fill in. Never commit .env.
 OPENAI_API_KEY=
@@ -222,6 +234,8 @@ NEON_API_KEY=changeme
 VERCEL_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxx
 DATABASE_URL=postgres://user:password@localhost:5432/app
 SECRET_KEY=replace-me-with-a-long-random-string
+CLOUDFLARE_API_TOKEN=cfat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+CLOUDFLARE_ACCOUNT_ID=your-account-id
 """
 
 
@@ -281,6 +295,37 @@ def test_gitleaks_binary_ignores_env_example_placeholders(tmp_path):
         tmp_path / "report.json",
     )
     assert (code, flagged) == (0, set())
+
+
+def test_gitleaks_config_has_cloudflare_scannable_token_rule():
+    """gitleaks' default `cloudflare-*` rules only match the older,
+    unprefixed formats near the word "cloudflare"; the generated config adds
+    a prefix rule for cfk_/cfut_/cfat_/cfoat_ tokens."""
+    config = tomllib.loads(_build_config_files("p", ["secrets"])[".gitleaks.toml"])
+    assert config["extend"]["useDefault"] is True
+    rules = {r["id"]: r for r in config.get("rules", [])}
+    rule = rules["cloudflare-scannable-token"]
+    assert set(rule["keywords"]) == {"cfk_", "cfut_", "cfat_", "cfoat_"}
+    pattern = re.compile(rule["regex"])
+    assert pattern.search(f'"{_FAKE_CF_ACCOUNT_TOKEN}"')
+    assert not pattern.search("cfat_your-account-api-token")
+
+
+@_needs_gitleaks
+def test_gitleaks_binary_catches_cloudflare_tokens_without_context(tmp_path):
+    """The places the default rules miss: a JSON value, a bare line and a
+    YAML command argument, none of them next to the word "cloudflare"."""
+    code, flagged = _scan_repo(
+        tmp_path / "repo",
+        {
+            "settings.json": f'{{"cf": "{_FAKE_CF_USER_TOKEN}"}}\n',
+            "token.txt": f"{_FAKE_CF_ACCOUNT_TOKEN}\n",
+            "deploy.yml": f"run: cf deploy --api {_FAKE_CF_ACCOUNT_TOKEN}\n",
+        },
+        tmp_path / "report.json",
+    )
+    assert code == 1
+    assert flagged == {"settings.json", "token.txt", "deploy.yml"}
 
 
 def _workflow_scan_script() -> str:
