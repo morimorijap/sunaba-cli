@@ -9,7 +9,7 @@ project was installed from `main` and never tagged.
 
 ### Added
 
-- **`--stack cloudflare`**: Cloudflare's CLI `cf` (npm package `cf`).
+- **`--stack cloudflare`** ([#37]): Cloudflare's CLI `cf` (npm package `cf`).
   - The bootstrap runs `npm install -g cf@latest`. `cf` needs Node.js
     22.19.0 or later; base installs the latest Node 22.
   - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are passed in
@@ -21,11 +21,11 @@ project was installed from `main` and never tagged.
     file in that volume.
   - With `--no-devcontainer`, sunaba checks for the `cloudflare`
     command, because `cf` is also the Cloud Foundry CLI.
-- **`docs/secrets/cloudflare.md`** (`--stack secrets`): where secrets
+- **`docs/secrets/cloudflare.md`** (`--stack secrets`, [#37]): where secrets
   live (Workers secrets, Secrets Store, never `vars`), local
   `.dev.vars` / `.env`, signing `cf` in, scoped API tokens instead of
   the Global API Key, and leak detection.
-- **gitleaks rule for Cloudflare's 2026 token formats**: the generated
+- **gitleaks rule for Cloudflare's 2026 token formats** ([#37]): the generated
   `.gitleaks.toml` adds `cloudflare-scannable-token`, which matches
   `cfk_` / `cfut_` / `cfat_` / `cfoat_` tokens.
   - gitleaks' default `cloudflare-*` rules only match the older formats,
@@ -37,11 +37,11 @@ project was installed from `main` and never tagged.
 
 ### Changed
 
-- **`.gitignore` baseline** adds `.dev.vars.*` (with
+- **`.gitignore` baseline** ([#37]) adds `.dev.vars.*` (with
   `!.dev.vars.example`) and `.wrangler/`. Wrangler loads per-environment
   `.dev.vars.<env>` files, which the old `.dev.vars` line missed.
   Existing projects pick this up with `sunaba sync-gitignore`.
-- **Secret-store lists** in the generated `AGENTS.md` and `SECURITY.md`
+- **Secret-store lists** ([#37]) in the generated `AGENTS.md` and `SECURITY.md`
   now name Cloudflare Workers secrets / Secrets Store.
 
 ## [0.3.0] — 2026-09-24
@@ -167,3 +167,4 @@ Installed from `main`. Highlights, oldest first:
 [#26]: https://github.com/morimorijap/sunaba-cli/pull/26
 [#27]: https://github.com/morimorijap/sunaba-cli/pull/27
 [#28]: https://github.com/morimorijap/sunaba-cli/pull/28
+[#37]: https://github.com/morimorijap/sunaba-cli/pull/37
