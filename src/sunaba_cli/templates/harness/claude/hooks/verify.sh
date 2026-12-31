@@ -22,12 +22,10 @@ fi
 
 if [ -f package.json ]; then
   if [ -f node_modules/.package-lock.json ] || [ -d node_modules ]; then
-    npm run lint --if-present >/dev/null 2>&1 \
-      || check "npm run lint" npm run lint --if-present
-    npm run typecheck --if-present >/dev/null 2>&1 \
-      || check "npm run typecheck" npm run typecheck --if-present
-    npm test --if-present >/dev/null 2>&1 \
-      || check "npm test" npm test --if-present
+    # Run each check once: a retry would hide an intermittent failure.
+    check "npm run lint" npm run lint --if-present
+    check "npm run typecheck" npm run typecheck --if-present
+    check "npm test" npm test --if-present
   fi
 fi
 

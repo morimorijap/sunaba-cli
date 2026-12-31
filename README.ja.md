@@ -194,6 +194,18 @@ cf auth list                 # "Rebuild Container" 後もプロファイルが�
   `notebooklm-mcp-cli` は初回利用時に `npx` / `uvx` で取得されます。
 - **コンテナ内の秘密情報の可視性**: `--stack agents` を指定した時点で、コンテナ内の
   *すべてのプロセス* (AI エージェント含む) が環境変数から API キーを読めます。
+- **sandbox 間で共有される状態**: ログイン情報やキャッシュのボリュームは名前が固定
+  (`claude-config` / `codex-config` / `gemini-config` / `gh-config` / `aws-config` /
+  `vercel-config` / `cloudflare-config` / `npm-cache` など) なので、同じ Docker ホスト上の
+  すべての sandbox が共有します。一度のログインで済む反面、エージェントが `~/.claude` や
+  `~/.codex` に書いたユーザー設定・hook・メモリは他の sandbox にも届き、rebuild しても
+  消えません。初期化するには、使用中のコンテナを削除してから
+  `docker volume rm <name>` を実行します (すべての sandbox でログアウトされます)。
+- **プロンプトインジェクション**: エージェントが読む Web ページ、issue、ツール出力には
+  指示が紛れ込むことがあります。API キーとネットワークアクセスを併せ持つエージェントは、
+  キーを漏らすよう誘導される恐れがあります。生成されるエージェント向けファイルでは
+  「データとして扱う」よう指示していますが、これは助言であり防御壁ではありません。
+  信頼できないコンテンツを閲覧する sandbox には認証情報を渡さないでください。
 - **Docker socket**: `--stack docker` は実質ホストの Docker を完全制御できるので、
   信頼できるコードにのみ使ってください。
 - **エージェントそのものの制約**: このツールは AI エージェント自体をサンドボックス化
@@ -209,6 +221,12 @@ cf auth list                 # "Rebuild Container" 後もプロファイルが�
   を走らせる Claude Code Stop hook を仕込みます。hook はテンプレートなので、コードと
   同じ目で review してください。任意のローカルコマンドを実行できます。permissions リストは
   ルーチン操作の承認プロンプトを減らしますが、**セキュリティ境界ではありません。**
+- **`--stack autopilot`**: 作業を判定する verifier、budget のカウンタ、テスト、git hook は、
+  いずれもエージェント自身が編集できます。防げるのはミスであり、回避しようとする
+  エージェントではありません。保護ブランチの CI と、人による diff の確認を拠り所に
+  してください。Claude の Stop hook を配線するのは `--stack harness` なので、autopilot
+  単独では Claude は再起動されません。Codex の Stop hook は、プロジェクトと hook を
+  信頼 (`/hooks`) するまで動きません。
 
 脆弱性の報告は [SECURITY.md](SECURITY.md) を参照してください。
 

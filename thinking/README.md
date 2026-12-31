@@ -110,6 +110,10 @@ The bar for landing a doc here:
   `--exclude`, not a generated `.semgrepignore`). Records why maruda's
   shared mass-assignment rule is not bundled, and what to start
   Phases 3–4 from.
+- [`2026-12-31-aivss-review/`](2026-12-31-aivss-review/) —
+  what sunaba takes from OWASP AIVSS v1.0: none of the scoring, but its
+  questions exposed autopilot gates that never ran or passed without
+  checking anything. Records what was deferred and rejected.
 
 ## Implementation order
 

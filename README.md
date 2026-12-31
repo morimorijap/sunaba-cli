@@ -308,6 +308,21 @@ before using `sunaba-cli` on sensitive work.
 - **Secret visibility inside the container**: once you pass `--stack agents`,
   *any* process in the container — including any AI agent — can read your
   API keys via environment variables. Use sandbox boundaries accordingly.
+- **State shared between sandboxes**: the login and cache volumes have
+  fixed names (`claude-config`, `codex-config`, `gemini-config`,
+  `gh-config`, `aws-config`, `vercel-config`, `cloudflare-config`,
+  `npm-cache`, …), so every sandbox on the same Docker host shares them.
+  A login works everywhere, but user settings, hooks or memory that an
+  agent writes to `~/.claude` or `~/.codex` also reach your other
+  sandboxes, and a rebuild does not remove them. To reset one, remove the
+  containers that use it and run `docker volume rm <name>`; that signs you
+  out in all of them.
+- **Prompt injection**: agents read web pages, issues and tool output, and
+  that text can contain instructions. An agent that also holds API keys
+  and network access can be made to leak them. The generated agent files
+  tell agents to treat such text as data, but that is advice, not a
+  barrier. Don't inject credentials into a sandbox that browses untrusted
+  content.
 - **Host Docker socket**: `--stack docker` gives the container full control
   of your host's Docker daemon. Only use with code you trust.
 - **Your own prompts**: `sunaba-cli` does not sandbox the AI agents
@@ -324,6 +339,13 @@ before using `sunaba-cli` on sensitive work.
   template — review it like code. It can run any local command. The
   permissions list reduces approval prompts for routine tools, but it is
   **not** a security boundary.
+- **`--stack autopilot`**: the agent can edit the verifier, its budget
+  counters, the tests and the git hooks that judge its work. They catch
+  mistakes, not an agent that works around them. Rely on CI on a protected
+  branch and on your own review of the diff. The Claude Stop hook is wired
+  by `--stack harness`, so autopilot alone does not re-engage Claude; Codex
+  runs its Stop hook only after you trust the project and the hook
+  (`/hooks`).
 
 Report vulnerabilities via GitHub Security Advisories or an issue — see
 [SECURITY.md](SECURITY.md).

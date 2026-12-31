@@ -30,12 +30,14 @@ checkpoint after every coherent slice (see "Checkpoints" below).
 After the implementer completes a slice:
 
 1. **Reviewer** reads the diff. If it returns a 🛑 Blocker, hand back
-   to the implementer.
+   to the implementer. A Blocker about weakened tests, hooks or CI goes
+   to the **user**, not to the implementer.
 2. **Verifier** runs `.claude/hooks/verify.sh` (or
    `.codex/hooks/verify.sh` from Codex CLI). Acts on the structured
    exit code:
-   - Exit 0 — all checks passed; compare against plan's acceptance
-     criteria.
+   - Exit 0 — no check that ran failed; compare against plan's
+     acceptance criteria. `SUNABA_VERIFY_INCOMPLETE` on stderr lists
+     checks that were skipped: report them as not verified.
    - Exit 2 — `SUNABA_VERIFY_FAILED`; orchestrator dispatches the
      implementer to fix.
    - Exit 1 — `SUNABA_BUDGET_EXCEEDED`; stop, hand off to human.
@@ -68,3 +70,14 @@ The verify hook caps autonomy via three env vars:
 When any cap is hit, the hook exits 1 with `SUNABA_BUDGET_EXCEEDED`.
 The orchestrator must stop and surface the situation to the human, not
 continue retrying.
+
+The changed-files cap counts uncommitted files, new ones included. A
+commit resets it.
+
+## Limits
+
+The verifier script, its counters, the tests and the git hooks are all
+files the agent can edit. They catch mistakes, not an agent that works
+around them, and a green Stop hook is the agent's own evidence. The check
+that counts is CI on a protected branch plus human review of the diff,
+including changes to the CI workflow itself.

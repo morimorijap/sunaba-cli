@@ -7,6 +7,48 @@ project was installed from `main` and never tagged.
 
 ## [Unreleased]
 
+### Security
+
+- **`--stack secrets` with `--stack autopilot` skipped the gitleaks commit
+  hook.** autopilot sets `core.hooksPath` to `.githooks`, so git ignored
+  the hook that `pre-commit install` writes, or the install refused to run.
+  autopilot now ships `.githooks/pre-commit`, which runs `pre-commit`
+  whenever `.pre-commit-config.yaml` exists and refuses the commit if
+  `pre-commit` is missing. The CI secret scan was not affected.
+  - **Affected:** projects that use both stacks. Run `sunaba rebuild`
+    (review it with `--dry-run` first), then
+    `sh scripts/install-githooks.sh`.
+
+### Fixed
+
+- **`--stack autopilot`: the Codex templates had no effect.** Codex ignored
+  `[reasoning]` and the scalar `hooks.stop`, so its Stop hook never ran, and
+  role files need `developer_instructions`, not `instructions`. The hook
+  still runs only after you trust the project and the hook (`/hooks`).
+- **autopilot's changed-files cap ignored new files.** Untracked files now
+  count. Commit the generated scaffold first, or it counts as well.
+- **autopilot's verifier reported success when checks were skipped.** It
+  still exits 0, but prints `SUNABA_VERIFY_INCOMPLETE` with the skipped
+  checks, and the verifier role reports them as not verified.
+- **`--stack harness`: `verify.sh` retried failed npm checks**, which hid
+  intermittent failures. Each check now runs once.
+
+### Changed
+
+- The reviewer roles (Claude and Codex) look for weakened tests, hooks and
+  CI, and only the user can clear such a finding.
+- The generated `AGENTS.md` / `CLAUDE.md` tell agents to treat web pages,
+  issues, logs and tool results as data, not instructions.
+- The `pre-push` hook no longer suggests `--no-verify` to the agent.
+- The READMEs and `SECURITY.md` document volumes shared between sandboxes,
+  prompt injection, and the limits of autopilot's local checks.
+- **`.gitignore` baseline** ([#37]) adds `.dev.vars.*` (with
+  `!.dev.vars.example`) and `.wrangler/`. Wrangler loads per-environment
+  `.dev.vars.<env>` files, which the old `.dev.vars` line missed.
+  Existing projects pick this up with `sunaba sync-gitignore`.
+- **Secret-store lists** ([#37]) in the generated `AGENTS.md` and `SECURITY.md`
+  now name Cloudflare Workers secrets / Secrets Store.
+
 ### Added
 
 - **`--stack cloudflare`** ([#37]): Cloudflare's CLI `cf` (npm package `cf`).
@@ -34,15 +76,6 @@ project was installed from `main` and never tagged.
     in YAML went undetected.
   - Existing projects get the rule from `sunaba rebuild`, which rewrites
     `.gitleaks.toml`. Review the diff with `--dry-run` first.
-
-### Changed
-
-- **`.gitignore` baseline** ([#37]) adds `.dev.vars.*` (with
-  `!.dev.vars.example`) and `.wrangler/`. Wrangler loads per-environment
-  `.dev.vars.<env>` files, which the old `.dev.vars` line missed.
-  Existing projects pick this up with `sunaba sync-gitignore`.
-- **Secret-store lists** ([#37]) in the generated `AGENTS.md` and `SECURITY.md`
-  now name Cloudflare Workers secrets / Secrets Store.
 
 ## [0.3.0] — 2026-09-24
 
