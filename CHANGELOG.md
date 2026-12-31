@@ -5,6 +5,83 @@ All notable changes to `sunaba-cli`. The format follows
 follow [Semantic Versioning](https://semver.org/). Before 0.3.0 the
 project was installed from `main` and never tagged.
 
+## [Unreleased]
+
+### Security
+
+- **`--stack secrets` with `--stack autopilot` skipped the gitleaks commit
+  hook.** autopilot sets `core.hooksPath` to `.githooks`, so git ignored
+  the hook that `pre-commit install` writes, or the install refused to run.
+  autopilot now ships `.githooks/pre-commit`, which runs `pre-commit`
+  whenever `.pre-commit-config.yaml` exists and refuses the commit if
+  `pre-commit` is missing. The CI secret scan was not affected.
+  - **Affected:** projects that use both stacks. Run `sunaba rebuild`
+    (review it with `--dry-run` first; add `--no-devcontainer` for a
+    host-only project), then `sh scripts/install-githooks.sh`.
+
+### Fixed
+
+- **`--stack autopilot`: the Codex templates had no effect.** Codex ignored
+  `[reasoning]` and the scalar `hooks.stop`, so its Stop hook never ran, and
+  role files need `developer_instructions`, not `instructions`. The hook
+  still runs only after you trust the project and the hook (`/hooks`).
+- **autopilot's changed-files cap ignored new files.** Untracked files now
+  count. Commit the generated scaffold first, or it counts as well.
+- **autopilot's verifier reported success when checks were skipped.** It
+  still exits 0, but prints `SUNABA_VERIFY_INCOMPLETE` with the skipped
+  checks, and the verifier role reports them as not verified.
+- **`--stack harness`: `verify.sh` retried failed npm checks**, which hid
+  intermittent failures. Each check now runs once.
+
+- **`sunaba rebuild` turned host-only projects into devcontainer projects.**
+  `sunaba new --no-devcontainer` now records the mode and `rebuild` keeps
+  it. `rebuild` also accepts `--no-devcontainer` / `--devcontainer`; pass
+  `--no-devcontainer` once for host-only projects created earlier.
+
+### Changed
+
+- The reviewer roles (Claude and Codex) look for weakened tests, hooks and
+  CI, and only the user can clear such a finding.
+- The generated `AGENTS.md` / `CLAUDE.md` tell agents to treat web pages,
+  issues, logs and tool results as data, not instructions.
+- The `pre-push` hook no longer suggests `--no-verify` to the agent.
+- The READMEs and `SECURITY.md` document volumes shared between sandboxes,
+  prompt injection, and the limits of autopilot's local checks.
+- **`.gitignore` baseline** ([#37]) adds `.dev.vars.*` (with
+  `!.dev.vars.example`) and `.wrangler/`. Wrangler loads per-environment
+  `.dev.vars.<env>` files, which the old `.dev.vars` line missed.
+  Existing projects pick this up with `sunaba sync-gitignore`.
+- **Secret-store lists** ([#37]) in the generated `AGENTS.md` and `SECURITY.md`
+  now name Cloudflare Workers secrets / Secrets Store.
+
+### Added
+
+- **`--stack cloudflare`** ([#37]): Cloudflare's CLI `cf` (npm package `cf`).
+  - The bootstrap runs `npm install -g cf@latest`. `cf` needs Node.js
+    22.19.0 or later; base installs the latest Node 22.
+  - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are passed in
+    from the host.
+  - `~/.config/cloudflare`, where `cf` keeps its profiles and OAuth
+    credentials, is the `cloudflare-config` volume. A
+    `cf auth login --no-browser` sign-in survives rebuilds. The
+    container has no OS keyring, so `cf` stores them in a plaintext
+    file in that volume.
+  - With `--no-devcontainer`, sunaba checks for the `cloudflare`
+    command, because `cf` is also the Cloud Foundry CLI.
+- **`docs/secrets/cloudflare.md`** (`--stack secrets`, [#37]): where secrets
+  live (Workers secrets, Secrets Store, never `vars`), local
+  `.dev.vars` / `.env`, signing `cf` in, scoped API tokens instead of
+  the Global API Key, and leak detection.
+- **gitleaks rule for Cloudflare's 2026 token formats** ([#37]): the generated
+  `.gitleaks.toml` adds `cloudflare-scannable-token`, which matches
+  `cfk_` / `cfut_` / `cfat_` / `cfoat_` tokens.
+  - gitleaks' default `cloudflare-*` rules only match the older formats,
+    and only next to the word "cloudflare". With gitleaks 8.30.1, a new
+    token in a JSON value, on a line of its own, or as a command argument
+    in YAML went undetected.
+  - Existing projects get the rule from `sunaba rebuild`, which rewrites
+    `.gitleaks.toml`. Review the diff with `--dry-run` first.
+
 ## [0.3.0] — 2026-09-24
 
 The first tagged release. It fixes a security bug in `--stack secrets`
@@ -128,3 +205,4 @@ Installed from `main`. Highlights, oldest first:
 [#26]: https://github.com/morimorijap/sunaba-cli/pull/26
 [#27]: https://github.com/morimorijap/sunaba-cli/pull/27
 [#28]: https://github.com/morimorijap/sunaba-cli/pull/28
+[#37]: https://github.com/morimorijap/sunaba-cli/pull/37

@@ -10,6 +10,7 @@
     ".codex/agents/reviewer.toml":                  "autopilot/codex/agents/reviewer.toml",
     ".codex/agents/verifier.toml":                  "autopilot/codex/agents/verifier.toml",
     ".codex/hooks/verify.sh":                       "autopilot/codex/hooks/verify.sh",
+    ".githooks/pre-commit":                         "autopilot/githooks/pre-commit",
     ".githooks/pre-push":                           "autopilot/githooks/pre-push",
     "scripts/install-githooks.sh":                  "autopilot/scripts/install-githooks.sh",
     "claudedocs/plans/.gitkeep":                    "autopilot/claudedocs/plans/.gitkeep",

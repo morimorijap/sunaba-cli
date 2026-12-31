@@ -94,7 +94,12 @@ filtered `dependabot.yml` (no `devcontainers` / `docker` ecosystems), and
 After creation, `sunaba` checks your `PATH` and warns about any required
 host commands that are missing — agent CLIs (`claude`, `codex`, `agy`),
 the MCP runtime (`npx`, `uvx`), and stack-specific tools (e.g. `uv`, `aws`,
-`gcloud`, `az`, `neonctl`, `vercel`). Install whatever is reported missing.
+`gcloud`, `az`, `cloudflare`, `neonctl`, `vercel`). Install whatever is reported missing.
+
+`sunaba rebuild` keeps the project host-only. For a project created before
+this was recorded, pass the flag once: `sunaba rebuild local
+--no-devcontainer`. `--devcontainer` switches back; files that already exist
+are left in place either way.
 
 ## Commands
 
@@ -118,12 +123,13 @@ the MCP runtime (`npx`, `uvx`), and stack-specific tools (e.g. `uv`, `aws`,
 | `aws` | `aws-cli` (devcontainer feature) + AWS env vars |
 | `azure` | `az` CLI + Azure env vars |
 | `gcp` | `gcloud` CLI + GCP env vars |
+| `cloudflare` | Cloudflare CLI `cf` (npm package `cf`, also installed as `cloudflare`) + `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`. `~/.config/cloudflare` is a volume, so a `cf auth login --no-browser` sign-in survives rebuilds. `cf` keeps its own login; Wrangler's is not reused |
 | `neon` | `neonctl` (Neon Postgres CLI) + PostgreSQL server (`postgresql` apt package, includes `psql`) + `NEON_API_KEY` |
 | `agents` | Injects `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` from host |
 | `docker` | `docker-outside-of-docker` (access host Docker daemon) |
 | `playwright` | Chromium + Linux deps for Playwright / Chrome DevTools MCP (E2E browser automation) |
 | `harness` | Claude Code-oriented harness templates: `.claude/settings.json` (permissions, a PreToolUse guard that denies destructive shell commands, Stop hook), a silent-on-success `verify.sh`, on-demand skills, planner / reviewer / verifier sub-agent role files, a 60-line ratchet `AGENTS.md`, and a `claudedocs/` trace directory. **Opt-in because it changes agent behavior at session boundaries.** |
-| `secrets` | Secret hygiene scaffold: `.pre-commit-config.yaml` with `gitleaks` (frozen to a release commit), a `.gitleaks.toml` that extends gitleaks' default rules, a CI scan workflow (SHA-pinned actions, checksum-verified gitleaks, full-history scan), and per-cloud docs in `docs/secrets/` (Vercel · Firebase · AWS · GCP · Azure Foundry → APIM → Gemini → Cosmos). **Opt-in because it changes commit-time behavior** (`git commit` is blocked when a secret is detected). |
+| `secrets` | Secret hygiene scaffold: `.pre-commit-config.yaml` with `gitleaks` (frozen to a release commit), a `.gitleaks.toml` that extends gitleaks' default rules, a CI scan workflow (SHA-pinned actions, checksum-verified gitleaks, full-history scan), and per-cloud docs in `docs/secrets/` (Vercel · Firebase · AWS · GCP · Cloudflare · Azure Foundry → APIM → Gemini → Cosmos). **Opt-in because it changes commit-time behavior** (`git commit` is blocked when a secret is detected). |
 | `rules` | Multi-target path-scoped rule files. One canonical source under `templates/rules/` renders to `.cursor/rules/<name>.mdc` (Cursor `globs:` / `alwaysApply:`), `.claude/rules/<name>.md` (Claude `paths:`), and `docs/agents/rules/<name>.md` (Codex / Gemini fallback). Low-risk context improvement; no runtime behavior change. |
 | `autopilot` | Opt-in autonomous environment for Claude Code and Codex CLI: structured Stop-hook re-engage with budget caps (`SUNABA_AUTOPILOT_MAX_ITERS` / `_MINUTES` / `_CHANGED_FILES`), branch protection via `.githooks/pre-push`, operational planner / reviewer / verifier role files (Claude `.claude/agents/*.md` + Codex `.codex/agents/*.toml`), a subagent dispatch protocol document, `claudedocs/{plans,checkpoints}/`. **Changes agent runtime behavior** (Stop hook re-engages on verifier failure). Recommended invocation: `--stack harness --stack rules --stack autopilot` in that order so autopilot's operational role files override harness's seeds. Antigravity CLI (`agy`) status & caveats are documented — see `docs/agents/antigravity-autopilot.md`. |
 | `multi-agent` | Cooperative parallel-agent orchestration: shared YAML task list at `.agents/multi-agent/tasks.yaml` validated by `schema.json`, `owns:`-based hybrid conflict avoidance (overlapping `owns:` → orchestrator serializes), default cohort cap 4 via `SUNABA_MULTI_AGENT_MAX`, sharding flowchart in `docs/multi-agent/sharding.md`, `flock`-protected helper script (`scripts/agent-task.py`) with `claim` / `start` / `complete` / `fail` / `block` / `check-owns` / `overlap` subcommands, scoped subagent prompt template. Templates only — coordination is **cooperative, not enforced** (the helper makes the right thing easy; defense-in-depth is `git worktree` per shard + autopilot's branch protection + reviewer subagent). Recommended together with `--stack autopilot`. |
@@ -145,11 +151,16 @@ sunaba new api --stack python --stack agents
 sunaba new apps --stack nextjs --stack neon --stack agents
 
 # Multi-cloud infra work
-sunaba new infra --stack python --stack aws --stack gcp --stack azure
+sunaba new infra --stack python --stack aws --stack gcp --stack azure \
+  --stack cloudflare
+
+# Cloudflare Workers / API work with the `cf` CLI, plus secret scanning
+sunaba new edge --stack cloudflare --stack agents --stack secrets
 
 # Everything
 sunaba new playground --stack python --stack nextjs --stack aws \
-  --stack gcp --stack azure --stack neon --stack agents --stack docker
+  --stack gcp --stack azure --stack cloudflare --stack neon --stack agents \
+  --stack docker
 
 # Host-only (no devcontainer) — just MCP + agent files on the host
 sunaba new local --stack python --no-devcontainer
@@ -159,6 +170,21 @@ sunaba new secured --stack python --stack secrets --stack security-ci
 #   push, let the checks pass on the default branch, then:
 #   scripts/protect-branch.sh --dry-run && scripts/protect-branch.sh
 ```
+
+### Signing in to Cloudflare inside the container
+
+With `--stack cloudflare`, sign `cf` in once inside the container:
+
+```bash
+cf auth login --no-browser   # prints a URL and a code; approve them in a host browser
+cf auth list                 # the profile survives "Rebuild Container"
+```
+
+Alternatively, export `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+on the host before opening the container. Use a scoped API token, never
+the Global API Key. Where Worker secrets belong, and why `.dev.vars*`
+must stay untracked, is covered in `docs/secrets/cloudflare.md`
+(generated by `--stack secrets`).
 
 ## Rebuild: change stacks after the fact
 
@@ -287,6 +313,21 @@ before using `sunaba-cli` on sensitive work.
 - **Secret visibility inside the container**: once you pass `--stack agents`,
   *any* process in the container — including any AI agent — can read your
   API keys via environment variables. Use sandbox boundaries accordingly.
+- **State shared between sandboxes**: the login and cache volumes have
+  fixed names (`claude-config`, `codex-config`, `gemini-config`,
+  `gh-config`, `aws-config`, `vercel-config`, `cloudflare-config`,
+  `npm-cache`, …), so every sandbox on the same Docker host shares them.
+  A login works everywhere, but user settings, hooks or memory that an
+  agent writes to `~/.claude` or `~/.codex` also reach your other
+  sandboxes, and a rebuild does not remove them. To reset one, remove the
+  containers that use it and run `docker volume rm <name>`; that signs you
+  out in all of them.
+- **Prompt injection**: agents read web pages, issues and tool output, and
+  that text can contain instructions. An agent that also holds API keys
+  and network access can be made to leak them. The generated agent files
+  tell agents to treat such text as data, but that is advice, not a
+  barrier. Don't inject credentials into a sandbox that browses untrusted
+  content.
 - **Host Docker socket**: `--stack docker` gives the container full control
   of your host's Docker daemon. Only use with code you trust.
 - **Your own prompts**: `sunaba-cli` does not sandbox the AI agents
@@ -312,6 +353,13 @@ before using `sunaba-cli` on sensitive work.
   guard against mistakes, not against an agent that tries to evade it
   (for example by writing a script and running that), and it needs `jq`
   (present in the devcontainer image).
+- **`--stack autopilot`**: the agent can edit the verifier, its budget
+  counters, the tests and the git hooks that judge its work. They catch
+  mistakes, not an agent that works around them. Rely on CI on a protected
+  branch and on your own review of the diff. The Claude Stop hook is wired
+  by `--stack harness`, so autopilot alone does not re-engage Claude; Codex
+  runs its Stop hook only after you trust the project and the hook
+  (`/hooks`).
 
 Report vulnerabilities via GitHub Security Advisories or an issue — see
 [SECURITY.md](SECURITY.md).

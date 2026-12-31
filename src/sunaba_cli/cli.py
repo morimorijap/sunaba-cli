@@ -160,6 +160,8 @@ def _default_gitignore() -> str:
         "!.env.*.example\n"
         ".envrc\n"
         ".dev.vars\n"
+        ".dev.vars.*\n"
+        "!.dev.vars.example\n"
         "\n"
         "# Cloud and local credentials\n"
         ".aws/\n"
@@ -181,11 +183,17 @@ def _default_gitignore() -> str:
         "\n"
         "# Agent-local state\n"
         ".claude/settings.local.json\n"
-        ".codex/\n"
         ".gemini/\n"
+        "# Codex CLI: commit the project config the autopilot stack generates,\n"
+        "# ignore everything else Codex may write here.\n"
+        ".codex/*\n"
+        "!.codex/config.toml\n"
+        "!.codex/agents/\n"
+        "!.codex/hooks/\n"
         "\n"
         "# Build / cache\n"
         ".venv/\n"
+        ".wrangler/\n"
         "node_modules/\n"
         "__pycache__/\n"
         "*.pyc\n"
@@ -602,6 +610,9 @@ _STACK_HOST_REQUIREMENTS: dict[str, tuple[str, str]] = {
     "python": ("uv", "Python package manager (--stack python)"),
     "aws": ("aws", "AWS CLI (--stack aws)"),
     "azure": ("az", "Azure CLI (--stack azure)"),
+    # `cf` also names the Cloud Foundry CLI, so check the `cloudflare` alias
+    # that the npm package `cf` installs alongside it.
+    "cloudflare": ("cloudflare", "Cloudflare CLI: npm install -g cf (--stack cloudflare)"),
     "gcp": ("gcloud", "Google Cloud CLI (--stack gcp)"),
     "neon": ("neonctl", "Neon Postgres CLI (--stack neon)"),
     "nextjs": ("vercel", "Vercel CLI (--stack nextjs)"),
@@ -786,7 +797,7 @@ def new(
         (project_dir / "SECURITY.md").write_text(security_template.read_text())
         click.echo("  Created SECURITY.md")
 
-    register_project(name, project_dir, stacks)
+    register_project(name, project_dir, stacks, no_devcontainer=no_devcontainer)
 
     mode_label = "host-only" if no_devcontainer else "devcontainer"
     click.echo(
@@ -863,6 +874,12 @@ def register(path: str, stack: tuple[str, ...], name: str | None):
 @click.option("--remove", multiple=True, help="Remove stack(s) from current list.")
 @click.option("--dry-run", is_flag=True, default=False, help="Show diff without writing.")
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmation.")
+@click.option(
+    "--no-devcontainer/--devcontainer",
+    "no_devcontainer",
+    default=None,
+    help="Switch to host-only or devcontainer mode. Default: keep the project's recorded mode.",
+)
 def rebuild(
     name_or_path: str,
     stack: tuple[str, ...],
@@ -870,6 +887,7 @@ def rebuild(
     remove: tuple[str, ...],
     dry_run: bool,
     yes: bool,
+    no_devcontainer: bool | None,
 ):
     """Rebuild an existing sandbox with a new stack configuration.
 
@@ -883,6 +901,7 @@ def rebuild(
         sunaba rebuild myapp --remove docker                # remove stack
         sunaba rebuild /path/to/project --stack python     # auto-register + rebuild
         sunaba rebuild myapp --add gcp --dry-run            # preview only
+        sunaba rebuild myapp --no-devcontainer              # host-only from now on
     """
     try:
         name, project_dir, current_stacks = _resolve_target(name_or_path)
@@ -922,7 +941,11 @@ def rebuild(
     click.echo(f"  New stacks:     {', '.join(new_stacks)}")
     click.echo("")
 
-    files = _build_config_files(name, new_stacks)
+    recorded_mode = (get_project(name) or {}).get("no_devcontainer", False)
+    if no_devcontainer is None:
+        no_devcontainer = recorded_mode
+
+    files = _build_config_files(name, new_stacks, no_devcontainer=no_devcontainer)
     diff = _diff_files(project_dir, files)
 
     click.echo("Changes:")
@@ -933,9 +956,9 @@ def rebuild(
     has_changes = any(s != "unchanged" for s in diff.values())
     if not has_changes:
         click.echo("\nNothing to change.")
-        # Still update registry if stacks metadata changed
-        if new_stacks != current_stacks:
-            register_project(name, project_dir, new_stacks)
+        # Still update the registry if its metadata changed
+        if not dry_run and (new_stacks != current_stacks or no_devcontainer != recorded_mode):
+            register_project(name, project_dir, new_stacks, no_devcontainer=no_devcontainer)
             click.echo("Updated registry metadata.")
         return
 
@@ -950,7 +973,7 @@ def rebuild(
 
     written = _write_files(project_dir, files)
     click.echo(f"\nWrote {len(written)} file(s).")
-    register_project(name, project_dir, new_stacks)
+    register_project(name, project_dir, new_stacks, no_devcontainer=no_devcontainer)
     click.echo(f"Registry updated. Project now uses: {', '.join(new_stacks)}")
 
     removed = [s for s in current_stacks if s not in new_stacks]
@@ -1022,6 +1045,13 @@ def sync(name: str | None, sync_all_flag: bool):
         raise SystemExit(1)
 
 
+# Old baseline line -> the baseline line that replaced it.
+# `.codex/` ignored the whole directory, so git never looked inside it and
+# the `!.codex/...` re-includes could not take effect; the autopilot
+# stack's `.codex/config.toml`, `agents/` and `hooks/` were never committed.
+_RETIRED_GITIGNORE_LINES = {".codex/": ".codex/*"}
+
+
 def _merge_gitignore(existing: str, baseline: str) -> tuple[str, list[str]]:
     """Merge `baseline` into `existing`, preserving user lines that are
     not already present. Returns (merged_text, added_lines).
@@ -1035,6 +1065,12 @@ def _merge_gitignore(existing: str, baseline: str) -> tuple[str, list[str]]:
     baseline_pattern_lines = {
         ln.strip() for ln in baseline_lines if ln.strip() and not ln.lstrip().startswith("#")
     }
+    # Lines an older baseline wrote and the current one replaced. Keeping
+    # them would undo the replacement, so they are dropped, not preserved.
+    retired = {
+        old for old, replacement in _RETIRED_GITIGNORE_LINES.items()
+        if replacement in baseline_pattern_lines
+    }
     existing_lines = existing.splitlines()
     extras: list[str] = []
     for ln in existing_lines:
@@ -1043,7 +1079,7 @@ def _merge_gitignore(existing: str, baseline: str) -> tuple[str, list[str]]:
             continue
         if stripped.startswith("#"):
             continue
-        if stripped in baseline_pattern_lines:
+        if stripped in baseline_pattern_lines or stripped in retired:
             continue
         extras.append(ln)
     merged = baseline.rstrip("\n") + "\n"

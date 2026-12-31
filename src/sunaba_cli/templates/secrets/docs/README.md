@@ -15,6 +15,7 @@ How and where to keep secrets out of this repository, by cloud.
 - [Firebase / Google Cloud](firebase.md)
 - [AWS](aws.md)
 - [GCP](gcp.md)
+- [Cloudflare](cloudflare.md)
 - [Azure: Foundry → APIM → Gemini → Cosmos (the "key behind a proxy" pattern)](azure-foundry-apim-gemini-cosmos.md)
 
 ## Defense-in-depth, in order
