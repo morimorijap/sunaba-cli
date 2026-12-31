@@ -797,7 +797,7 @@ def new(
         (project_dir / "SECURITY.md").write_text(security_template.read_text())
         click.echo("  Created SECURITY.md")
 
-    register_project(name, project_dir, stacks)
+    register_project(name, project_dir, stacks, no_devcontainer=no_devcontainer)
 
     mode_label = "host-only" if no_devcontainer else "devcontainer"
     click.echo(
@@ -874,6 +874,12 @@ def register(path: str, stack: tuple[str, ...], name: str | None):
 @click.option("--remove", multiple=True, help="Remove stack(s) from current list.")
 @click.option("--dry-run", is_flag=True, default=False, help="Show diff without writing.")
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmation.")
+@click.option(
+    "--no-devcontainer/--devcontainer",
+    "no_devcontainer",
+    default=None,
+    help="Switch to host-only or devcontainer mode. Default: keep the project's recorded mode.",
+)
 def rebuild(
     name_or_path: str,
     stack: tuple[str, ...],
@@ -881,6 +887,7 @@ def rebuild(
     remove: tuple[str, ...],
     dry_run: bool,
     yes: bool,
+    no_devcontainer: bool | None,
 ):
     """Rebuild an existing sandbox with a new stack configuration.
 
@@ -894,6 +901,7 @@ def rebuild(
         sunaba rebuild myapp --remove docker                # remove stack
         sunaba rebuild /path/to/project --stack python     # auto-register + rebuild
         sunaba rebuild myapp --add gcp --dry-run            # preview only
+        sunaba rebuild myapp --no-devcontainer              # host-only from now on
     """
     try:
         name, project_dir, current_stacks = _resolve_target(name_or_path)
@@ -933,7 +941,11 @@ def rebuild(
     click.echo(f"  New stacks:     {', '.join(new_stacks)}")
     click.echo("")
 
-    files = _build_config_files(name, new_stacks)
+    recorded_mode = (get_project(name) or {}).get("no_devcontainer", False)
+    if no_devcontainer is None:
+        no_devcontainer = recorded_mode
+
+    files = _build_config_files(name, new_stacks, no_devcontainer=no_devcontainer)
     diff = _diff_files(project_dir, files)
 
     click.echo("Changes:")
@@ -944,9 +956,9 @@ def rebuild(
     has_changes = any(s != "unchanged" for s in diff.values())
     if not has_changes:
         click.echo("\nNothing to change.")
-        # Still update registry if stacks metadata changed
-        if new_stacks != current_stacks:
-            register_project(name, project_dir, new_stacks)
+        # Still update the registry if its metadata changed
+        if not dry_run and (new_stacks != current_stacks or no_devcontainer != recorded_mode):
+            register_project(name, project_dir, new_stacks, no_devcontainer=no_devcontainer)
             click.echo("Updated registry metadata.")
         return
 
@@ -961,7 +973,7 @@ def rebuild(
 
     written = _write_files(project_dir, files)
     click.echo(f"\nWrote {len(written)} file(s).")
-    register_project(name, project_dir, new_stacks)
+    register_project(name, project_dir, new_stacks, no_devcontainer=no_devcontainer)
     click.echo(f"Registry updated. Project now uses: {', '.join(new_stacks)}")
 
     removed = [s for s in current_stacks if s not in new_stacks]

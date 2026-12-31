@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# sunaba autopilot — run the project's pre-commit checks, if it has any.
+#
+# autopilot sets core.hooksPath to .githooks, so git ignores .git/hooks and
+# `pre-commit install` refuses to run. Without this file, the gitleaks hook
+# from `--stack secrets` would never run.
+[ -f .pre-commit-config.yaml ] || exit 0
+
+for bin in pre-commit "$HOME/.local/bin/pre-commit"; do
+  if command -v "$bin" >/dev/null 2>&1; then
+    exec "$bin" run --hook-stage pre-commit
+  fi
+done
+
+echo "sunaba autopilot: .pre-commit-config.yaml exists but pre-commit is not installed; refusing to commit unchecked." >&2
+echo "Install it, for example with: uv tool install pre-commit" >&2
+exit 1

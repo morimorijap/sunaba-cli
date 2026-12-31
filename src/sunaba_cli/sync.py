@@ -19,6 +19,7 @@ class ProjectEntry(TypedDict, total=False):
     path: str
     stacks: list[str]
     agent_files: str  # "static" | "stack-aware"
+    no_devcontainer: bool  # host-only project
 
 
 def _load_raw_registry() -> dict:
@@ -34,11 +35,12 @@ def _normalize_entry(value) -> ProjectEntry:
     projects keep the verbatim-copy sync semantics they were created with.
     """
     if isinstance(value, str):
-        return {"path": value, "stacks": [], "agent_files": "static"}
+        return {"path": value, "stacks": [], "agent_files": "static", "no_devcontainer": False}
     return {
         "path": value.get("path", ""),
         "stacks": value.get("stacks", []),
         "agent_files": value.get("agent_files", "static"),
+        "no_devcontainer": value.get("no_devcontainer", False),
     }
 
 
@@ -59,6 +61,7 @@ def register_project(
     stacks: list[str],
     *,
     agent_files: str = "stack-aware",
+    no_devcontainer: bool | None = None,
 ) -> None:
     """Register or update a project in the registry.
 
@@ -66,13 +69,18 @@ def register_project(
     pick up regenerated `AGENTS.md` etc. on `sunaba sync`. Existing
     entries preserve whichever mode they were created with — they
     don't silently flip to stack-aware on a re-register call.
+
+    `no_devcontainer=None` keeps the recorded mode (False for a new entry).
     """
     reg = load_registry()
     existing = reg.get(name) or {}
+    if no_devcontainer is None:
+        no_devcontainer = existing.get("no_devcontainer", False)
     reg[name] = {
         "path": str(path.resolve()),
         "stacks": list(stacks),
         "agent_files": existing.get("agent_files", agent_files),
+        "no_devcontainer": no_devcontainer,
     }
     _save_registry(reg)
 

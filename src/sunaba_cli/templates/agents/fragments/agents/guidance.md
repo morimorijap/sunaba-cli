@@ -19,6 +19,12 @@ CLI auth state in named volumes.
   no isolation between an agent's tool runtime and your `OPENAI_API_KEY`.
 - The container is the trust boundary against the host. It is **not** a
   trust boundary against the agents you run inside it.
+- The volumes have fixed names (`claude-config`, `codex-config`,
+  `gemini-config`), so **every sandbox on the same Docker host shares
+  them**. What an agent writes there (user settings, hooks, memory) is
+  read by your other sandboxes and survives a rebuild. To reset one,
+  remove the containers that use it, then run
+  `docker volume rm claude-config`. That signs you out in all of them.
 
 ## Conventions
 

@@ -856,3 +856,64 @@ def test_sync_warns_about_legacy_noop_gitleaks_config(tmp_path, isolated_registr
         assert r.returncode == 0, r.stderr
         assert "detects nothing" in r.stderr, args
         assert "useDefault = true" in r.stderr
+
+
+# --- rebuild keeps the host-only mode ---
+
+
+def _new_project(workspace, *flags):
+    workspace.mkdir()
+    r = _run(["new", "p", "--stack", "python", "--no-prompt", *flags], cwd=workspace)
+    assert r.returncode == 0, r.stderr
+    return workspace / "p"
+
+
+def _rebuild(workspace, *args):
+    r = _run(["rebuild", "p", "--yes", *args], cwd=workspace)
+    assert r.returncode == 0, r.stderr
+    return r
+
+
+def test_rebuild_keeps_a_host_only_project_host_only(tmp_path, isolated_registry):
+    ws = tmp_path / "ws"
+    project = _new_project(ws, "--no-devcontainer")
+    for _ in range(2):  # the mode must survive the re-registration as well
+        _rebuild(ws, "--add", "aws")
+        _rebuild(ws, "--remove", "aws")
+    assert not (project / ".devcontainer").exists()
+    assert "devcontainers" not in (project / ".github" / "dependabot.yml").read_text()
+
+
+def test_rebuild_still_writes_devcontainer_files_by_default(tmp_path, isolated_registry):
+    ws = tmp_path / "ws"
+    project = _new_project(ws)
+    _rebuild(ws, "--add", "aws")
+    assert "aws" in (project / ".devcontainer" / "bootstrap.sh").read_text()
+
+
+def test_rebuild_flag_sets_the_mode_for_older_projects(tmp_path, isolated_registry):
+    ws = tmp_path / "ws"
+    project = _new_project(ws, "--no-devcontainer")
+    registry = isolated_registry / ".config" / "sunaba-cli" / "registry.json"
+    data = json.loads(registry.read_text())
+    del data["p"]["no_devcontainer"]  # as written by earlier versions
+    registry.write_text(json.dumps(data))
+
+    # A dry run must not record the mode, even when no file would change.
+    _rebuild(ws, "--no-devcontainer", "--dry-run")
+    assert "no_devcontainer" not in json.loads(registry.read_text())["p"]
+
+    _rebuild(ws, "--no-devcontainer")
+    _rebuild(ws, "--add", "aws")
+    assert not (project / ".devcontainer").exists()
+
+    _rebuild(ws, "--devcontainer")
+    assert (project / ".devcontainer" / "devcontainer.json").is_file()
+
+
+def test_register_keeps_the_recorded_mode(tmp_path, isolated_registry):
+    ws = tmp_path / "ws"
+    project = _new_project(ws, "--no-devcontainer")
+    assert _run(["register", str(project), "--stack", "python"], cwd=ws).returncode == 0
+    _rebuild(ws, "--add", "aws")
+    assert not (project / ".devcontainer").exists()

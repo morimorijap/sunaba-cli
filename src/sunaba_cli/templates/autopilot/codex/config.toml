@@ -1,10 +1,16 @@
 # Codex CLI configuration for the sunaba autopilot stack.
 #
-# Reasoning effort defaults to "high" so the orchestrator's planning and
-# review passes have enough headroom to evaluate alternatives.
+# Codex loads this file only in a trusted project, and runs the hook only
+# after you review and trust it: open `/hooks` in the Codex CLI.
 
-[reasoning]
-effort = "high"
+# "high" gives the orchestrator's planning and review passes enough
+# headroom to evaluate alternatives.
+model_reasoning_effort = "high"
 
-[hooks]
-stop = ".codex/hooks/verify.sh"
+[[hooks.Stop]]
+
+[[hooks.Stop.hooks]]
+type = "command"
+# Hooks start in the session's directory, which may be a subdirectory.
+command = 'cd "$(git rev-parse --show-toplevel)" && bash .codex/hooks/verify.sh'
+timeout = 1800
