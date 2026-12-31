@@ -16,8 +16,8 @@ project was installed from `main` and never tagged.
   whenever `.pre-commit-config.yaml` exists and refuses the commit if
   `pre-commit` is missing. The CI secret scan was not affected.
   - **Affected:** projects that use both stacks. Run `sunaba rebuild`
-    (review it with `--dry-run` first), then
-    `sh scripts/install-githooks.sh`.
+    (review it with `--dry-run` first; add `--no-devcontainer` for a
+    host-only project), then `sh scripts/install-githooks.sh`.
 
 ### Fixed
 
@@ -32,6 +32,11 @@ project was installed from `main` and never tagged.
   checks, and the verifier role reports them as not verified.
 - **`--stack harness`: `verify.sh` retried failed npm checks**, which hid
   intermittent failures. Each check now runs once.
+
+- **`sunaba rebuild` turned host-only projects into devcontainer projects.**
+  `sunaba new --no-devcontainer` now records the mode and `rebuild` keeps
+  it. `rebuild` also accepts `--no-devcontainer` / `--devcontainer`; pass
+  `--no-devcontainer` once for host-only projects created earlier.
 
 ### Changed
 

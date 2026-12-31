@@ -95,6 +95,10 @@ sunaba new local --stack python --no-devcontainer
 `uv` / `aws` / `gcloud` / `az` / `cloudflare` / `neonctl` / `vercel` 等) を警告として
 表示します。表示されたものをホスト側で手動インストールしてください。
 
+`sunaba rebuild` もこのモードを引き継ぎます。モードが記録される前に作った
+プロジェクトでは、一度だけ `sunaba rebuild local --no-devcontainer` と指定して
+ください。`--devcontainer` で元に戻せます。どちらの場合も既存ファイルは削除しません。
+
 ### セキュリティゲート付きで作る
 
 ```bash

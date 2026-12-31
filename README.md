@@ -96,6 +96,11 @@ host commands that are missing — agent CLIs (`claude`, `codex`, `agy`),
 the MCP runtime (`npx`, `uvx`), and stack-specific tools (e.g. `uv`, `aws`,
 `gcloud`, `az`, `cloudflare`, `neonctl`, `vercel`). Install whatever is reported missing.
 
+`sunaba rebuild` keeps the project host-only. For a project created before
+this was recorded, pass the flag once: `sunaba rebuild local
+--no-devcontainer`. `--devcontainer` switches back; files that already exist
+are left in place either way.
+
 ## Commands
 
 | Command | Description |
