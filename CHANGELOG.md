@@ -93,8 +93,10 @@ project was installed from `main` and never tagged.
     and only next to the word "cloudflare". With gitleaks 8.30.1, a new
     token in a JSON value, on a line of its own, or as a command argument
     in YAML went undetected.
-  - Existing projects get the rule from `sunaba rebuild`, which rewrites
-    `.gitleaks.toml`. Review the diff with `--dry-run` first.
+  - Existing projects get the rule from `sunaba rebuild`. If you edited
+    `.gitleaks.toml`, or the project has no `.sunaba/generated.json`, the
+    rule is written to `.gitleaks.toml.new` and takes effect only once you
+    merge it.
 
 ## [0.3.0] — 2026-09-24
 
