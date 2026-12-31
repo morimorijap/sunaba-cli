@@ -40,6 +40,12 @@ project was installed from `main` and never tagged.
 
 ### Changed
 
+- **`sunaba rebuild` no longer overwrites files you edited.** It writes the
+  new version beside them as `<path>.new`. Projects without
+  `.sunaba/generated.json` get this for every file that differs (except
+  `.claude/settings.json`, which is merged), so fixes in this release apply
+  only once you merge the `.new` files. If you have no edits to keep, commit
+  first and pass `--overwrite`.
 - The reviewer roles (Claude and Codex) look for weakened tests, hooks and
   CI, and only the user can clear such a finding.
 - The generated `AGENTS.md` / `CLAUDE.md` tell agents to treat web pages,
