@@ -62,6 +62,14 @@ project was installed from `main` and never tagged.
 
 ### Added
 
+- **`--stack harness`: a PreToolUse guard for shell commands** ([#33]).
+  `.claude/hooks/pre-bash-guard.sh` denies recursive forced `rm` on `/`,
+  `~` or a bare glob, force pushes to `main` / `master`, redirects into
+  `.env` files, and some irreversible infrastructure and database commands.
+  - It guards against mistakes and is not a security boundary.
+  - It needs `jq`, which the devcontainer image includes. Without `jq` it
+    prints a warning and checks nothing.
+  - Existing projects get it from `sunaba rebuild`.
 - **`--stack cloudflare`** ([#37]): Cloudflare's CLI `cf` (npm package `cf`).
   - The bootstrap runs `npm install -g cf@latest`. `cf` needs Node.js
     22.19.0 or later; base installs the latest Node 22.
@@ -85,8 +93,10 @@ project was installed from `main` and never tagged.
     and only next to the word "cloudflare". With gitleaks 8.30.1, a new
     token in a JSON value, on a line of its own, or as a command argument
     in YAML went undetected.
-  - Existing projects get the rule from `sunaba rebuild`, which rewrites
-    `.gitleaks.toml`. Review the diff with `--dry-run` first.
+  - Existing projects get the rule from `sunaba rebuild`. If you edited
+    `.gitleaks.toml`, or the project has no `.sunaba/generated.json`, the
+    rule is written to `.gitleaks.toml.new` and takes effect only once you
+    merge it.
 
 ## [0.3.0] — 2026-09-24
 
@@ -211,4 +221,5 @@ Installed from `main`. Highlights, oldest first:
 [#26]: https://github.com/morimorijap/sunaba-cli/pull/26
 [#27]: https://github.com/morimorijap/sunaba-cli/pull/27
 [#28]: https://github.com/morimorijap/sunaba-cli/pull/28
+[#33]: https://github.com/morimorijap/sunaba-cli/pull/33
 [#37]: https://github.com/morimorijap/sunaba-cli/pull/37
