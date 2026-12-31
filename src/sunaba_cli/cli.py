@@ -690,7 +690,7 @@ def _write_files(project_dir: Path, files: dict[str, str]) -> list[str]:
 
 
 @click.group()
-@click.version_option(version="0.3.0")
+@click.version_option(version="0.4.0")
 def main():
     """sunaba-cli: One-command devcontainer sandbox for AI agent development."""
     pass

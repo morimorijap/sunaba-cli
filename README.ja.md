@@ -7,11 +7,12 @@
 
 > English version: [README.md](README.md)
 
-> **0.3.0 (2026-09-24)** が最初のタグ付きリリースです。`--stack secrets` の
-> バグを修正しました。生成される gitleaks の設定が何も検出していませんでした。
-> 以前にこの stack を使ったことがある方は [CHANGELOG](CHANGELOG.md#security) を
-> 確認してください。あわせて、opt-in の Semgrep / Trivy マージゲート
-> (`--stack security-ci`) を追加しました。
+> **0.4.0 (2026-12-31)**: `sunaba rebuild` は編集済みのファイルを上書きせず、
+> 新しい版を `<path>.new` として隣に書き出すようになりました。
+> `--stack secrets` と `--stack autopilot` の併用時に gitleaks のコミット hook が
+> 実行されなかった不具合も修正し、`--stack cloudflare` を追加しました。
+> 既存プロジェクトでは `sunaba rebuild` が必要です。詳しくは
+> [CHANGELOG](CHANGELOG.md#040--2026-12-31) を参照してください。
 
 **AI エージェント開発用の devcontainer sandbox をコマンド一発で作る CLI。**
 
@@ -50,7 +51,7 @@ uv tool install git+https://github.com/morimorijap/sunaba-cli
 `main` を追いかけずに、リリースを固定して入れる場合:
 
 ```bash
-uv tool install git+https://github.com/morimorijap/sunaba-cli@v0.3.0
+uv tool install git+https://github.com/morimorijap/sunaba-cli@v0.4.0
 ```
 
 ### アップグレード
