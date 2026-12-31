@@ -7,6 +7,16 @@ project was installed from `main` and never tagged.
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-31
+
+`sunaba rebuild` keeps your edits, autopilot's local gates run, and there
+is a new `cloudflare` stack.
+
+**Upgrading:** run `sunaba upgrade`, then `sunaba rebuild <name> --dry-run`
+and `sunaba rebuild <name>` in each project, and merge the `.new` files it
+writes. For a project created with `--no-devcontainer`, pass that flag to
+`rebuild` this once. Run `sunaba sync-gitignore` for the `.gitignore` changes.
+
 ### Security
 
 - **`--stack secrets` with `--stack autopilot` skipped the gitleaks commit
@@ -14,14 +24,14 @@ project was installed from `main` and never tagged.
   the hook that `pre-commit install` writes, or the install refused to run.
   autopilot now ships `.githooks/pre-commit`, which runs `pre-commit`
   whenever `.pre-commit-config.yaml` exists and refuses the commit if
-  `pre-commit` is missing. The CI secret scan was not affected.
+  `pre-commit` is missing. The CI secret scan was not affected ([#38]).
   - **Affected:** projects that use both stacks. Run `sunaba rebuild`
     (review it with `--dry-run` first; add `--no-devcontainer` for a
     host-only project), then `sh scripts/install-githooks.sh`.
 
 ### Fixed
 
-- **`--stack autopilot`: the Codex templates had no effect.** Codex ignored
+- **`--stack autopilot`: the Codex templates had no effect** ([#38]). Codex ignored
   `[reasoning]` and the scalar `hooks.stop`, so its Stop hook never ran, and
   role files need `developer_instructions`, not `instructions`. The hook
   still runs only after you trust the project and the hook (`/hooks`).
@@ -32,15 +42,22 @@ project was installed from `main` and never tagged.
   checks, and the verifier role reports them as not verified.
 - **`--stack harness`: `verify.sh` retried failed npm checks**, which hid
   intermittent failures. Each check now runs once.
-
 - **`sunaba rebuild` turned host-only projects into devcontainer projects.**
   `sunaba new --no-devcontainer` now records the mode and `rebuild` keeps
   it. `rebuild` also accepts `--no-devcontainer` / `--devcontainer`; pass
-  `--no-devcontainer` once for host-only projects created earlier.
+  `--no-devcontainer` once for host-only projects created earlier ([#38]).
+- **The `--stack autopilot` `.codex/` config was never committed** ([#35]).
+  The baseline `.gitignore` ignored all of `.codex/`. It now keeps
+  `config.toml`, `agents/` and `hooks/` in git. Existing projects pick this
+  up with `sunaba sync-gitignore`.
+- **Generated scripts broke in Windows clones** ([#30]) with
+  `core.autocrlf=true`, because git checked them out with CRLF.
+  `sunaba new` now writes a `.gitattributes` that keeps them LF. `rebuild`
+  does not add it to existing projects.
 
 ### Changed
 
-- **`sunaba rebuild` no longer overwrites files you edited.** It writes the
+- **`sunaba rebuild` no longer overwrites files you edited** ([#34]). It writes the
   new version beside them as `<path>.new`. Projects without
   `.sunaba/generated.json` get this for every file that differs (except
   `.claude/settings.json`, which is merged), so fixes in this release apply
@@ -59,6 +76,8 @@ project was installed from `main` and never tagged.
   Existing projects pick this up with `sunaba sync-gitignore`.
 - **Secret-store lists** ([#37]) in the generated `AGENTS.md` and `SECURITY.md`
   now name Cloudflare Workers secrets / Secrets Store.
+- **`nextjs` guidance and API rule** ([#31]): privilege and ownership fields
+  come from the authenticated session, never from the request body.
 
 ### Added
 
@@ -70,6 +89,9 @@ project was installed from `main` and never tagged.
   - It needs `jq`, which the devcontainer image includes. Without `jq` it
     prints a warning and checks nothing.
   - Existing projects get it from `sunaba rebuild`.
+- **Project Semgrep rules** (`--stack security-ci`, [#32]): the SAST job also
+  runs the rules in `.semgrep/`. A malformed rule fails the gate, and code
+  inside `.semgrep/` is not scanned.
 - **`--stack cloudflare`** ([#37]): Cloudflare's CLI `cf` (npm package `cf`).
   - The bootstrap runs `npm install -g cf@latest`. `cf` needs Node.js
     22.19.0 or later; base installs the latest Node 22.
@@ -208,6 +230,8 @@ Installed from `main`. Highlights, oldest first:
 - A `SECURITY.md` scaffold in every project ([#19]).
 - Migration from Gemini CLI to the Antigravity CLI (`agy`) ([#26]).
 
+[Unreleased]: https://github.com/morimorijap/sunaba-cli/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/morimorijap/sunaba-cli/releases/tag/v0.4.0
 [0.3.0]: https://github.com/morimorijap/sunaba-cli/releases/tag/v0.3.0
 [#2]: https://github.com/morimorijap/sunaba-cli/pull/2
 [#7]: https://github.com/morimorijap/sunaba-cli/pull/7
@@ -221,5 +245,11 @@ Installed from `main`. Highlights, oldest first:
 [#26]: https://github.com/morimorijap/sunaba-cli/pull/26
 [#27]: https://github.com/morimorijap/sunaba-cli/pull/27
 [#28]: https://github.com/morimorijap/sunaba-cli/pull/28
+[#30]: https://github.com/morimorijap/sunaba-cli/pull/30
+[#31]: https://github.com/morimorijap/sunaba-cli/pull/31
+[#32]: https://github.com/morimorijap/sunaba-cli/pull/32
 [#33]: https://github.com/morimorijap/sunaba-cli/pull/33
+[#34]: https://github.com/morimorijap/sunaba-cli/pull/34
+[#35]: https://github.com/morimorijap/sunaba-cli/pull/35
 [#37]: https://github.com/morimorijap/sunaba-cli/pull/37
+[#38]: https://github.com/morimorijap/sunaba-cli/pull/38

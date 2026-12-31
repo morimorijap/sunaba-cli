@@ -7,10 +7,12 @@
 
 > 日本語版は [README.ja.md](README.ja.md) にあります。
 
-> **0.3.0 (2026-09-24)** is the first tagged release. It fixes a
-> `--stack secrets` bug: the generated gitleaks config detected nothing.
-> If you used that stack before, see the [CHANGELOG](CHANGELOG.md#security).
-> It also adds opt-in Semgrep and Trivy merge gates (`--stack security-ci`).
+> **0.4.0 (2026-12-31)**: `sunaba rebuild` keeps files you edited and writes
+> the new version beside them as `<path>.new`. The release also fixes the
+> gitleaks commit hook being skipped when `--stack secrets` and
+> `--stack autopilot` are used together, and adds `--stack cloudflare`.
+> Existing projects need a `sunaba rebuild`: see the
+> [CHANGELOG](CHANGELOG.md#040--2026-12-31).
 
 **One-command devcontainer sandboxes for AI agent development.**
 
@@ -50,7 +52,7 @@ You now have a `sunaba` command on your PATH (`sunaba --version`).
 To pin a release instead of tracking `main`:
 
 ```bash
-uv tool install git+https://github.com/morimorijap/sunaba-cli@v0.3.0
+uv tool install git+https://github.com/morimorijap/sunaba-cli@v0.4.0
 ```
 
 ### Upgrade

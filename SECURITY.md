@@ -24,8 +24,8 @@ latest release is supported; before 0.3.0 nothing was tagged.
 
 | Version | Supported |
 |---|---|
-| 0.3.x | ✅ |
-| < 0.3.0 (untagged installs from `main`) | ❌ — run `sunaba upgrade` |
+| 0.4.x | ✅ |
+| < 0.4.0 (including untagged installs from `main`) | ❌ — run `sunaba upgrade` |
 
 ## Scope
 
