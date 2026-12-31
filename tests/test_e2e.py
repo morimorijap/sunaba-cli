@@ -917,3 +917,21 @@ def test_register_keeps_the_recorded_mode(tmp_path, isolated_registry):
     assert _run(["register", str(project), "--stack", "python"], cwd=ws).returncode == 0
     _rebuild(ws, "--add", "aws")
     assert not (project / ".devcontainer").exists()
+
+
+def test_rebuild_keeps_edits_and_the_host_only_mode_together(tmp_path, isolated_registry):
+    ws = tmp_path / "ws"
+    project = _new_project(ws, "--no-devcontainer")
+    edited = project / ".github" / "dependabot.yml"
+    edited.write_text("# mine\n" + edited.read_text())
+    mine = edited.read_text()
+
+    _rebuild(ws, "--add", "nextjs")
+    assert edited.read_text() == mine
+    proposal = project / ".github" / "dependabot.yml.new"
+    assert "npm" in proposal.read_text()
+    assert "devcontainers" not in proposal.read_text()
+
+    _rebuild(ws, "--overwrite")
+    assert edited.read_text() == proposal.read_text()
+    assert not (project / ".devcontainer").exists()
