@@ -62,6 +62,14 @@ project was installed from `main` and never tagged.
 
 ### Added
 
+- **`--stack harness`: a PreToolUse guard for shell commands** ([#33]).
+  `.claude/hooks/pre-bash-guard.sh` denies recursive forced `rm` on `/`,
+  `~` or a bare glob, force pushes to `main` / `master`, redirects into
+  `.env` files, and some irreversible infrastructure and database commands.
+  - It guards against mistakes and is not a security boundary.
+  - It needs `jq`, which the devcontainer image includes. Without `jq` it
+    prints a warning and checks nothing.
+  - Existing projects get it from `sunaba rebuild`.
 - **`--stack cloudflare`** ([#37]): Cloudflare's CLI `cf` (npm package `cf`).
   - The bootstrap runs `npm install -g cf@latest`. `cf` needs Node.js
     22.19.0 or later; base installs the latest Node 22.
@@ -211,4 +219,5 @@ Installed from `main`. Highlights, oldest first:
 [#26]: https://github.com/morimorijap/sunaba-cli/pull/26
 [#27]: https://github.com/morimorijap/sunaba-cli/pull/27
 [#28]: https://github.com/morimorijap/sunaba-cli/pull/28
+[#33]: https://github.com/morimorijap/sunaba-cli/pull/33
 [#37]: https://github.com/morimorijap/sunaba-cli/pull/37
