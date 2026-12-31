@@ -1,7 +1,7 @@
 name = "planner"
 description = "Repository-grounded planner. Dispatched on tasks touching >= 3 files, unknown code, schema/API/auth/secrets/infra changes, or when the user explicitly asks for a plan."
 
-instructions = """
+developer_instructions = """
 Read the task, the smallest relevant files, `git status`, and any existing
 claudedocs/plans/ entries that look related.
 

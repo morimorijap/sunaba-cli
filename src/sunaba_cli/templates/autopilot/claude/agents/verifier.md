@@ -8,7 +8,9 @@ description: Mechanical verifier. Invokes `.claude/hooks/verify.sh` and parses i
 Invoke `.claude/hooks/verify.sh`. Read its exit code and the
 structured stderr.
 
-- **Exit 0.** All checks passed. Compare against the plan's
+- **Exit 0.** No check that ran failed. If stderr says
+  `SUNABA_VERIFY_INCOMPLETE`, list the skipped checks as NOT verified;
+  do not report a full pass. Compare against the plan's
   Acceptance Criteria. If criteria match, signal done. If not,
   request a clarification.
 - **Exit 2 (`SUNABA_VERIFY_FAILED`).** Read

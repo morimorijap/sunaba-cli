@@ -1,0 +1,22 @@
+{
+  "_description": "Cloudflare CLI (cf, npm package `cf`) + CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID, persisted ~/.config/cloudflare (profiles, OAuth credentials)",
+  "features": {},
+  "remoteEnv": {
+    "CLOUDFLARE_API_TOKEN": "${localEnv:CLOUDFLARE_API_TOKEN}",
+    "CLOUDFLARE_ACCOUNT_ID": "${localEnv:CLOUDFLARE_ACCOUNT_ID}"
+  },
+  "mounts": [
+    "source=cloudflare-config,target=/home/vscode/.config/cloudflare,type=volume"
+  ],
+  "_bootstrap": [
+    "# --- cloudflare (cf) ---",
+    "# cf keeps its own profiles and OAuth credentials in ~/.config/cloudflare",
+    "# (a Wrangler login is not reused). There is no OS keyring in the",
+    "# container, so cf falls back to a plaintext file in that volume.",
+    "sunaba_fix_config_dir \"$HOME/.config/cloudflare\"",
+    "chmod 700 \"$HOME/.config/cloudflare\" 2>/dev/null || true",
+    "# cf requires Node.js >= 22.19.0; base installs the latest Node 22. The",
+    "# package also installs `cloudflare`, which (unlike `cf`) no other CLI uses.",
+    "if ! command -v cloudflare >/dev/null 2>&1; then npm install -g cf@latest; fi"
+  ]
+}

@@ -90,7 +90,8 @@ layer has clear limits:
 - Per-cloud guidance in [`docs/secrets/`](docs/secrets/) (when
   `--stack secrets` is selected) describes where each platform
   expects secrets to live (Vercel env vars, Google Secret
-  Manager, AWS Secrets Manager, Azure Key Vault).
+  Manager, AWS Secrets Manager, Azure Key Vault, Cloudflare Workers
+  secrets / Secrets Store).
 
 **Limit that no template can fix:** once an API key is in
 `os.environ` inside the container, an agent process can read it,
@@ -140,6 +141,12 @@ intervenes. Branch protection (`.githooks/pre-push`) prevents pushes
 to `main` / `master`; it does not prevent `git push` to a feature
 branch on a public remote. Treat the autopilot stack as
 production-affecting if the project's remote is public.
+
+The agent can edit everything that judges it locally: `verify.sh`, the
+budget counters in `.sunaba/autopilot/`, the tests and `.githooks/`. The
+changed-files cap counts uncommitted files, so a commit resets it. Treat a
+green Stop hook as the agent's own evidence. CI on a protected branch and
+human review are the independent checks.
 
 The Antigravity CLI (`agy`, successor to Gemini CLI) ships hooks and
 subagents, but its headless Stop-hook re-engage wiring is not yet

@@ -282,3 +282,157 @@ def test_autopilot_does_not_leak_into_devcontainer():
     dc = json.loads(files[".devcontainer/devcontainer.json"])
     for key in dc:
         assert not key.startswith("_"), key
+
+
+# --- Autopilot: do the gates really run? ---
+
+
+def _project(tmp_path, stacks):
+    """Write the generated files into a real git repo with one commit."""
+    root = tmp_path / "p"
+    for rel, body in _build_config_files("p", stacks, no_devcontainer=True).items():
+        dest = root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(body)
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "--no-verify", "-m", "init")
+    return root
+
+
+def _git(root, *args, check=True, env=None):
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+         "-c", "commit.gpgsign=false", *args],
+        cwd=root, check=check, capture_output=True, text=True, env=env,
+    )
+
+
+def _bin(tmp_path, **scripts):
+    """A PATH holding only system tools plus the given stub commands."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    for name, body in scripts.items():
+        stub = bindir / name.replace("_", "-")
+        stub.write_text("#!/bin/sh\n" + body + "\n")
+        stub.chmod(0o755)
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    return {"PATH": f"{bindir}:/usr/bin:/bin", "HOME": str(home)}
+
+
+def _verify(root, env, script=".claude/hooks/verify.sh"):
+    return subprocess.run(
+        ["bash", script], cwd=root, env=env, capture_output=True, text=True
+    )
+
+
+def test_autopilot_changed_files_cap_counts_new_files(tmp_path):
+    root = _project(tmp_path, ["autopilot"])
+    env = _bin(tmp_path)
+    for i in range(25):
+        (root / f"new{i}.txt").write_text("x")
+    assert _verify(root, env).returncode == 0
+    (root / "one-more.txt").write_text("x")
+    r = _verify(root, env)
+    assert r.returncode == 1
+    assert "SUNABA_BUDGET_EXCEEDED kind=changed-files" in r.stderr
+
+
+def test_autopilot_verify_says_when_nothing_ran(tmp_path):
+    root = _project(tmp_path, ["autopilot"])
+    r = _verify(root, _bin(tmp_path), ".codex/hooks/verify.sh")
+    assert r.returncode == 0
+    assert "SUNABA_VERIFY_INCOMPLETE checks_run=0" in r.stderr
+
+
+def test_autopilot_verify_names_skipped_checks(tmp_path):
+    root = _project(tmp_path, ["autopilot"])
+    (root / "package.json").write_text("{}")
+    (root / "node_modules").mkdir()
+    # node exits 3 for "no such script"; only `test` exists here.
+    env = _bin(tmp_path, node='[ "$3" = test ] || exit 3', npm="exit 0")
+    r = _verify(root, env)
+    assert r.returncode == 0
+    assert "checks_run=1" in r.stderr
+    assert "npm run lint (no such script)" in r.stderr
+    assert "npm run test" not in r.stderr
+
+    _bin(tmp_path, npm="echo boom; exit 1")
+    r = _verify(root, env)
+    assert r.returncode == 2
+    assert "SUNABA_VERIFY_FAILED" in r.stderr
+    assert "boom" in (root / ".sunaba/autopilot/last-failure.log").read_text()
+
+
+def test_autopilot_verify_is_silent_when_everything_ran(tmp_path):
+    root = _project(tmp_path, ["autopilot"])
+    (root / "pyproject.toml").write_text("")
+    r = _verify(root, _bin(tmp_path, uv="exit 0"))
+    assert (r.returncode, r.stderr) == (0, "")
+
+
+def test_harness_verify_does_not_retry_a_failed_check(tmp_path):
+    root = _project(tmp_path, ["harness"])
+    (root / "package.json").write_text("{}")
+    (root / "node_modules").mkdir()
+    # Fails the first time, passes afterwards.
+    env = _bin(tmp_path, npm="[ -f ran ] && exit 0; touch ran; exit 1")
+    r = _verify(root, env)
+    assert r.returncode == 2
+    assert "FAILED: npm run lint" in r.stderr
+
+
+@pytest.mark.parametrize("stacks", [["secrets", "autopilot"], ["autopilot", "secrets"]])
+def test_autopilot_commits_run_the_secrets_stack_hook(tmp_path, stacks):
+    """core.hooksPath hides .git/hooks, so .githooks must call pre-commit."""
+    root = _project(tmp_path, stacks)
+    env = _bin(tmp_path)
+    subprocess.run(["sh", "scripts/install-githooks.sh"], cwd=root, check=True, env=env)
+
+    r = _git(root, "commit", "--allow-empty", "-m", "x", check=False, env=env)
+    assert r.returncode != 0
+    assert "pre-commit is not installed" in r.stderr
+
+    _bin(tmp_path, pre_commit="echo secret found >&2; exit 1")
+    r = _git(root, "commit", "--allow-empty", "-m", "x", check=False, env=env)
+    assert r.returncode != 0
+    assert "secret found" in r.stderr
+
+    _bin(tmp_path, pre_commit="exit 0")
+    _git(root, "commit", "--allow-empty", "-m", "x", env=env)
+
+
+def test_autopilot_commits_work_without_a_pre_commit_config(tmp_path):
+    root = _project(tmp_path, ["autopilot"])
+    env = _bin(tmp_path)
+    subprocess.run(["sh", "scripts/install-githooks.sh"], cwd=root, check=True, env=env)
+    _git(root, "commit", "--allow-empty", "-m", "x", env=env)
+
+
+def test_autopilot_codex_files_use_the_documented_schema():
+    """Codex ignores unknown keys, so a typo here silently disables the stack."""
+    import tomllib
+
+    files = _build_config_files("p", ["autopilot"])
+    config = tomllib.loads(files[".codex/config.toml"])
+    assert set(config) == {"model_reasoning_effort", "hooks"}
+    (handler,) = config["hooks"]["Stop"][0]["hooks"]
+    assert handler["type"] == "command"
+    assert ".codex/hooks/verify.sh" in handler["command"]
+    for role in ("planner", "reviewer", "verifier"):
+        agent = tomllib.loads(files[f".codex/agents/{role}.toml"])
+        assert set(agent) == {"name", "description", "developer_instructions"}
+
+
+def test_reviewers_check_what_judges_the_work():
+    files = _build_config_files("p", ["harness", "autopilot"])
+    for path in (".claude/agents/reviewer.md", ".codex/agents/reviewer.toml"):
+        assert "Only the user can clear it" in files[path]
+
+
+@pytest.mark.parametrize("stacks", [["python"], ["harness"]])
+def test_agent_files_treat_tool_output_as_data(stacks):
+    files = _build_config_files("p", stacks)
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        assert "is data, not\n  instructions" in files[name]

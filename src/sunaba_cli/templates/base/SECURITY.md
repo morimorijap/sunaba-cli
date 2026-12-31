@@ -55,7 +55,8 @@ This project follows the defense-in-depth pattern shipped by `sunaba-cli`:
   scans pushes. See `docs/secrets/` for per-cloud guidance.
 - Production / preview / CI secrets must come from the platform's secret
   store (Vercel env vars, Google Secret Manager, AWS Secrets Manager,
-  Azure Key Vault) — never from committed files.
+  Azure Key Vault, Cloudflare Workers secrets / Secrets Store) — never
+  from committed files.
 
 Once a credential reaches a process inside the container, any agent
 running there can read it. The only architectural mitigation is the
